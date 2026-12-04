@@ -181,8 +181,14 @@ endfunction
 
 function! linny#doc_title_from_index(filename)
 
-  if has_key(g:linny_cache_index_docs_titles, a:filename)
-    return g:linny_cache_index_docs_titles[a:filename]
+  " The title index can be missing, empty or truncated while it is being
+  " rebuilt. Fall back to the filename instead of erroring in the menu.
+  let titles = get(g:, 'linny_cache_index_docs_titles', {})
+  if type(titles) == v:t_dict && has_key(titles, a:filename)
+    let title = titles[a:filename]
+    if type(title) == v:t_string
+      return title
+    endif
   endif
 
   return a:filename
@@ -306,7 +312,14 @@ function! linny#parse_json_file(filePath, empty_return)
   if filereadable(a:filePath)
     let lines = readfile(a:filePath)
     let json = join(lines)
-    let vars = json_decode(json)
+    try
+      let vars = json_decode(json)
+    catch
+      return a:empty_return
+    endtry
+    if type(vars) == type(v:null)
+      return a:empty_return
+    endif
     return vars
   endif
   return a:empty_return
@@ -317,7 +330,10 @@ function! linny#write_json_file(filePath, object)
 endfunction
 
 function! linny#docs_titles()
-  let docs_titles = linny#parse_json_file(g:linny_index_path . '/_index_docs_with_title.json', [])
+  let docs_titles = linny#parse_json_file(g:linny_index_path . '/_index_docs_with_title.json', {})
+  if type(docs_titles) != v:t_dict
+    return {}
+  endif
   return docs_titles
 endfunction
 
